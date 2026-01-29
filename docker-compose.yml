@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  # Service PostgreSQL - Base de données
+  postgres:
+    image: postgres:15-alpine
+    container_name: gitea_postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
+    networks:
+      - gitea_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Service Gitea - Application principale
+  gitea:
+    image: gitea/gitea:1.21
+    container_name: gitea_app
+    restart: unless-stopped
+    environment:
+      - USER_UID=${USER_UID}
+      - USER_GID=${USER_GID}
+      - GITEA__database__DB_TYPE=${GITEA_DB_TYPE}
+      - GITEA__database__HOST=${GITEA_DB_HOST}
+      - GITEA__database__NAME=${GITEA_DB_NAME}
+      - GITEA__database__USER=${GITEA_DB_USER}
+      - GITEA__database__PASSWD=${GITEA_DB_PASSWD}
+      - GITEA__server__DOMAIN=${DOMAIN}
+      - GITEA__server__ROOT_URL=https://${DOMAIN}/
+      - GITEA__server__HTTP_PORT=3000
+    volumes:
+      - ./gitea_app:/data
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "5090:3000"
+      - "5092:22"
+    networks:
+      - gitea_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  gitea_network:
+    driver: bridge
+    name: gitea_network_ernest
